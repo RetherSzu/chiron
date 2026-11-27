@@ -1,3 +1,4 @@
+// https://leetcode.com/problems/maximum-subarray-with-equal-products/
 #include <vector>
 #include <numeric>
 #include <algorithm>

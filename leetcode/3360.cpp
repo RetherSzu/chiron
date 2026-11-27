@@ -1,3 +1,4 @@
+// https://leetcode.com/problems/stone-removal-game/
 #include <cassert>
 #include <iostream>
 
