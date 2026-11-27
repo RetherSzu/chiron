@@ -1,0 +1,41 @@
+# Training manifest, read by chiron-mentor ('mentor sync'). Every skill slug
+# must exist in chiron-mentor's skills.toml. Paths starting with 'atlas:' are
+# notes of the Obsidian vault, relative to its root; a note may not be
+# written yet.
+
+title      = "Engine Architecture & Data-Oriented Design"
+created    = 2026-11-20
+difficulty = 2
+
+[[exercise]]
+id     = "a"
+title  = "Structure of Arrays (SoA) and Collisions (AABB)"
+kind   = "code"
+skills = ["data-oriented.soa", "cpu.simd"]
+note   = "atlas:Systems & Performance/Data-Oriented Design (DoD)/SoA vs AoS.md"
+
+[[exercise]]
+id     = "b"
+title  = "The Handles System (Generational Indices)"
+kind   = "code"
+skills = ["data-oriented.generational-handles"]
+note   = "atlas:Systems & Performance/Data-Oriented Design (DoD)/Generational Handles.md"
+
+# c1.cpp is the false sharing itself: its 4 threads are slower than 1, by
+# design. c1_padded.cpp fixes it.
+[[exercise]]
+id             = "c1"
+title          = "False Sharing"
+kind           = "code"
+skills         = ["cpu.false-sharing", "concurrency.atomics"]
+note           = "atlas:Systems & Performance/CPU & Cache/False Sharing.md"
+bench          = true
+timeout_s      = 60
+counterexample = true
+
+[[exercise]]
+id     = "c2"
+title  = "Double Buffering (Engine Architecture)"
+kind   = "question"
+skills = ["concurrency.double-buffering"]
+answer = "atlas:Systems & Performance/Concurrency/Double Buffering.md"

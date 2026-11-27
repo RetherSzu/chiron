@@ -50,10 +50,13 @@
 //  assert(manager.is_valid(b));
 //  assert(!manager.is_valid(a));  // 'a' has the slot's previous generation
 // ```
-// `main` runs this example:
+// `main` runs this example and checks its result:
 // ```
 //  xmake run graphic 02 b
 // ```
+
+// chiron
+#include <chiron/check.hpp>
 
 // std
 #include <cassert>
@@ -199,14 +202,22 @@ int main()
     const Handle a = manager.create_object();
     std::cout << std::boolalpha << "a = create_object() : a valid "
               << manager.is_valid(a) << '\n';
+    chiron::check(manager.is_valid(a), "a new handle is valid");
 
     manager.destroy_object(a);
     std::cout << "destroy_object(a)   : a valid " << manager.is_valid(a)
               << '\n';
+    chiron::check(!manager.is_valid(a), "a destroyed handle is invalid");
 
     // The low 16 bits of a handle are its slot's index.
     const Handle b = manager.create_object();
     std::cout << "b = create_object() : b valid " << manager.is_valid(b)
               << ", a valid " << manager.is_valid(a) << ", same slot "
               << ((a.d_id & 0xFFFF) == (b.d_id & 0xFFFF)) << '\n';
+    chiron::check(manager.is_valid(b) && !manager.is_valid(a),
+                  "the new handle is valid and the old one stays invalid");
+    chiron::check((a.d_id & 0xFFFF) == (b.d_id & 0xFFFF),
+                  "the new object reuses the freed slot");
+
+    return chiron::report("reuses_freed_slots");
 }

@@ -22,6 +22,9 @@
 //  xmake run graphic 01 c2_mutex
 // ```
 
+// chiron
+#include <chiron/check.hpp>
+
 // std
 #include <iostream>
 #include <mutex>
@@ -59,4 +62,7 @@ int main()
 
     std::cout << "expected : " << 2 * k_INCREMENTS << '\n'
               << "actual   : " << counter << '\n';
+
+    chiron::check(2 * k_INCREMENTS == counter, "no increment is lost");
+    return chiron::report("loses_no_increment");
 }

@@ -35,10 +35,13 @@
 //
 //  assert(3 == count);  // 'entities' is now 0, 2, 4
 // ```
-// `main` runs this example:
+// `main` runs this example and checks its result:
 // ```
 //  xmake run graphic 01 a
 // ```
+
+// chiron
+#include <chiron/check.hpp>
 
 // std
 #include <cstddef>
@@ -93,4 +96,10 @@ int main()
         std::cout << ' ' << entity.d_id;
     }
     std::cout << " (" << count << " in total)\n";
+
+    chiron::check(3 == count, "3 entities stay active");
+    chiron::check(3 == entities.size() && 0 == entities[0].d_id &&
+                      2 == entities[1].d_id && 4 == entities[2].d_id,
+                  "the active entities keep their order");
+    return chiron::report("compacts_in_order");
 }

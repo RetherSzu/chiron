@@ -20,10 +20,12 @@
 //  xmake run graphic 02 c1_padded
 // ```
 
+// chiron
+#include <chiron/check.hpp>
+
 // std
 #include <atomic>
 #include <cassert>
-#include <chrono>
 #include <cstddef>
 #include <iostream>
 #include <thread>
@@ -59,15 +61,13 @@ PaddedCounter counters[k_MAX_THREADS];
 
 /// Start the specified `num_threads` threads, thread `t` processing
 /// `k_PARTICLES / num_threads` particles and counting them in `counters[t]`,
-/// and wait for all of them to finish. Return the elapsed time in
-/// milliseconds. The behavior is undefined unless
+/// and wait for all of them to finish. The behavior is undefined unless
 /// `1 <= num_threads <= k_MAX_THREADS`.
-double process_particles(int num_threads)
+void process_particles(int num_threads)
 {
     assert(1 <= num_threads && num_threads <= k_MAX_THREADS);
 
-    const int  per_thread = k_PARTICLES / num_threads;
-    const auto start      = std::chrono::steady_clock::now();
+    const int per_thread = k_PARTICLES / num_threads;
 
     std::vector<std::thread> threads;
     threads.reserve(static_cast<std::size_t>(num_threads));
@@ -82,28 +82,26 @@ double process_particles(int num_threads)
     for (auto& thread : threads) {
         thread.join();
     }
-
-    const auto end = std::chrono::steady_clock::now();
-    return std::chrono::duration<double, std::milli>(end - start).count();
 }
 
 /// Return the mean time, in milliseconds, of `k_RUNS` calls to
-/// `process_particles` with the specified `num_threads`.
-double average_time(int num_threads)
+/// `process_particles` with the specified `num_threads`, and print their
+/// distribution under the specified `name`.
+double average_time(const char* name, int num_threads)
 {
-    double total = 0.0;
-    for (int run = 0; run < k_RUNS; ++run) {
-        total += process_particles(num_threads);
-    }
-    return total / k_RUNS;
+    const chiron::BenchResult result = chiron::bench(
+        name, static_cast<std::size_t>(k_RUNS), [num_threads] {
+            process_particles(num_threads);
+        });
+    return result.d_mean_ns / 1e6;
 }
 
 }  // close unnamed namespace
 
 int main()
 {
-    const double one_thread   = average_time(1);
-    const double four_threads = average_time(4);
+    const double one_thread   = average_time("one_thread", 1);
+    const double four_threads = average_time("four_threads", 4);
 
     std::cout << "1 thread  : " << one_thread << " ms\n"
               << "4 threads : " << four_threads << " ms\n";

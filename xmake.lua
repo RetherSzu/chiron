@@ -14,7 +14,11 @@
 --   xmake run graphic 01       list the exercises of graphic's training 01
 --   xmake run graphic          list every training of graphic
 --   xmake run graphic-01-a     the same as 'xmake run graphic 01 a'
+--   xmake run leetcode 3360    build and run "leetcode/3360.cpp"
+--   xmake run leetcode         list the LeetCode problems
 --   xmake                      build every exercise
+--
+-- A subject is strict unless LENIENT below names it: see "Targets".
 -- =============================================================================
 
 set_project("chiron")
@@ -24,8 +28,17 @@ set_description("C++ engine and systems programming trainings")
 set_languages("cxx23")
 
 -- Writes compile_commands.json at the root for clangd, as Gamegine does.
-add_rules("plugin.compile_commands.autoupdate",
-          {outputdir = ".", lsp = "clangd"})
+-- Not when chiron-mentor builds, which sets CHIRON_MENTOR_RUN: it builds in
+-- other modes (asan, tsan, release), and their flags would replace the ones
+-- clangd and 'xmake tidy' read. It writes its own database elsewhere.
+if not os.getenv("CHIRON_MENTOR_RUN") then
+    add_rules("plugin.compile_commands.autoupdate",
+              {outputdir = ".", lsp = "clangd"})
+end
+
+-- Every exercise can include the test and benchmark helpers that print
+-- chiron-mentor's protocol: '#include <chiron/check.hpp>'.
+add_includedirs("include")
 
 add_rules("mode.debug", "mode.release")
 
@@ -159,6 +172,19 @@ rule_end()
 -- that one exercise, then runs it with the rest of the arguments. The runner
 -- depends on no exercise, so one that does not build never stops the others
 -- from running. tools/lua/sources.lua finds the trainings the same way.
+--
+-- A subject is strict unless LENIENT names it: its exercises build with
+-- -Werror and -fno-exceptions, and 'xmake check-format' and 'xmake tidy'
+-- check them. A lenient subject holds quick algorithm solutions, not
+-- engineering: the same warnings, but not as errors, exceptions allowed, and
+-- neither task checks it. tools/lua/sources.lua keeps the same list; keep the
+-- two in step.
+--
+-- LeetCode solutions are flat files, "leetcode/<number>.cpp", rather than
+-- numbered trainings: each is the binary "leetcode-<number>", and the phony
+-- runner "leetcode" runs one by its number.
+
+local LENIENT = {codeforce = true, leetcode = true}
 
 -- Return the training directories directly inside 'dir': those whose name
 -- starts with a number.
@@ -192,8 +218,10 @@ for _, dir in ipairs(os.dirs(path.join(os.scriptdir(), "*"))) do
                 target(subject .. "-" .. number .. "-" .. path.basename(file))
                     set_kind("binary")
                     add_files(file)
-                    add_rules("training.warnings", "training.werror",
-                              "training.no_exceptions")
+                    add_rules("training.warnings")
+                    if not LENIENT[subject] then
+                        add_rules("training.werror", "training.no_exceptions")
+                    end
                 target_end()
             end
         end
@@ -266,10 +294,84 @@ for _, dir in ipairs(os.dirs(path.join(os.scriptdir(), "*"))) do
                 end
 
                 task.run("build", {target = binary:name()})
-                os.execv(binary:targetfile(), table.slice(args, 3))
+                -- A failed test exits with 1: say that, rather than let
+                -- os.execv report it as a failure to run ("unknown reason").
+                local code, errors = os.execv(binary:targetfile(),
+                                              table.slice(args, 3),
+                                              {try = true})
+                if code == nil then
+                    raise("cannot run %s: %s", binary:name(), errors)
+                elseif code ~= 0 then
+                    raise("%s exited with code %d", binary:name(), code)
+                end
             end)
         target_end()
     end
+end
+
+-- LeetCode: one binary per "leetcode/<number>.cpp", lenient, and a runner. A
+-- "leetcode" directory of numbered trainings would be a subject instead.
+local problems = os.files(path.join(os.scriptdir(), "leetcode", "*.cpp"))
+if not subjects["leetcode"] and #problems > 0 then
+    for _, file in ipairs(problems) do
+        target("leetcode-" .. path.basename(file))
+            set_kind("binary")
+            add_files(file)
+            add_rules("training.warnings")
+        target_end()
+    end
+
+    target("leetcode")
+        set_kind("phony")
+        set_default(false)
+
+        on_run(function (target)
+            import("core.base.option")
+            import("core.base.task")
+            import("core.project.project")
+
+            -- The problems, in numeric order when their names are numbers.
+            local problems = {}
+            for name, _ in pairs(project.targets()) do
+                local problem = name:match("^leetcode%-(.+)$")
+                if problem then
+                    table.insert(problems, problem)
+                end
+            end
+            table.sort(problems, function (a, b)
+                local x, y = tonumber(a), tonumber(b)
+                if x and y then
+                    return x < y
+                end
+                return a < b
+            end)
+
+            local args    = option.get("arguments") or {}
+            local problem = args[1]
+            if not problem then
+                cprint("${bright}leetcode${clear}: %s",
+                       table.concat(problems, ", "))
+                cprint("usage: xmake run leetcode <number> [args...]")
+                return
+            end
+
+            local binary = project.target("leetcode-" .. problem)
+            if not binary then
+                raise("leetcode has no problem '%s' (it has: %s)", problem,
+                      table.concat(problems, ", "))
+            end
+
+            task.run("build", {target = binary:name()})
+            -- As for the subjects: a non-zero exit is the program's verdict.
+            local code, errors = os.execv(binary:targetfile(),
+                                          table.slice(args, 2), {try = true})
+            if code == nil then
+                raise("cannot run %s: %s", binary:name(), errors)
+            elseif code ~= 0 then
+                raise("%s exited with code %d", binary:name(), code)
+            end
+        end)
+    target_end()
 end
 
 -- The description scope has no raise(), error() or assert(), so a name clash

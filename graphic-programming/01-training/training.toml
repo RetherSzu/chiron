@@ -1,0 +1,42 @@
+# Training manifest, read by chiron-mentor ('mentor sync'). Every skill slug
+# must exist in chiron-mentor's skills.toml. Paths starting with 'atlas:' are
+# notes of the Obsidian vault, relative to its root; a note may not be
+# written yet.
+
+title      = "Engine & Systems Programming"
+created    = 2026-11-20
+difficulty = 1
+
+[[exercise]]
+id     = "a"
+title  = "Entity Compaction"
+kind   = "code"
+skills = ["data-oriented.compaction", "cpu.cache-locality"]
+note   = "atlas:Systems & Performance/Data-Oriented Design (DoD)/In-Place Data Compaction.md"
+
+[[exercise]]
+id     = "b"
+title  = "Basic Linear Allocator"
+kind   = "code"
+skills = ["memory.linear-allocator"]
+note   = "atlas:Systems & Performance/Memory/Linear Allocator.md"
+
+[[exercise]]
+id        = "c1"
+title     = "Iteration and CPU Cache"
+kind      = "code"
+skills    = ["cpu.cache-locality", "cpu.prefetching"]
+note      = "atlas:Systems & Performance/CPU & Cache/Cache Locality & Prefetcher.md"
+bench     = true
+timeout_s = 30
+
+# c2.cpp is the data race itself: ThreadSanitizer reports it and the count
+# varies, by design. c2_mutex.cpp and c2_atomic.cpp fix it.
+[[exercise]]
+id             = "c2"
+title          = "Basic Concurrency"
+kind           = "code"
+skills         = ["concurrency.data-races", "concurrency.atomics", "concurrency.mutexes"]
+note           = "atlas:Systems & Performance/Concurrency/Atomics vs Mutex.md"
+tsan           = true
+counterexample = true

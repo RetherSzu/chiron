@@ -32,9 +32,11 @@
 //  xmake run graphic 01 c1
 // ```
 
+// chiron
+#include <chiron/check.hpp>
+
 // std
 #include <algorithm>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
@@ -94,18 +96,13 @@ void update_pointers(const std::vector<GameObject*>& pointers)
 }
 
 /// Return the mean time, in milliseconds, of `k_RUNS` calls to the specified
-/// `update_all`.
-template <class t_FUNCTION> double average_time(const t_FUNCTION& update_all)
+/// `update_all`, and print their distribution under the specified `name`.
+template <class t_FUNCTION>
+double average_time(const char* name, const t_FUNCTION& update_all)
 {
-    double total = 0.0;
-    for (int run = 0; run < k_RUNS; ++run) {
-        const auto start = std::chrono::steady_clock::now();
-        update_all();
-        const auto end = std::chrono::steady_clock::now();
-        const std::chrono::duration<double, std::milli> elapsed = end - start;
-        total += elapsed.count();
-    }
-    return total / k_RUNS;
+    const chiron::BenchResult result = chiron::bench(
+        name, static_cast<std::size_t>(k_RUNS), update_all);
+    return result.d_mean_ns / 1e6;
 }
 
 }  // close unnamed namespace
@@ -136,9 +133,12 @@ int main()
                  shuffled.end(),
                  std::mt19937{std::random_device{}()});
 
-    const double by_value  = average_time([&] { update_objects(objects); });
-    const double in_order  = average_time([&] { update_pointers(pointers); });
-    const double scattered = average_time([&] { update_pointers(shuffled); });
+    const double by_value  = average_time("objects",
+                                          [&] { update_objects(objects); });
+    const double in_order  = average_time("pointers_in_order",
+                                          [&] { update_pointers(pointers); });
+    const double scattered = average_time("pointers_shuffled",
+                                          [&] { update_pointers(shuffled); });
 
     std::cout << "objects                    : " << by_value << " ms\n"
               << "pointers, allocation order : " << in_order << " ms\n"

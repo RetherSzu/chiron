@@ -32,10 +32,13 @@
 //  void* p3 = allocator.allocate(500);   // succeeds, from the block's start
 //  assert(p3 == p1);
 // ```
-// `main` runs this example:
+// `main` runs this example and checks its result:
 // ```
 //  xmake run graphic 01 b
 // ```
+
+// chiron
+#include <chiron/check.hpp>
 
 // std
 #include <cstddef>
@@ -141,4 +144,9 @@ int main()
               << "clear()\n"
               << "p3 = allocate(500)  : allocated " << (p3 != nullptr)
               << ", same address as p1 " << (p3 == p1) << '\n';
+
+    chiron::check(p1 != nullptr, "100 of 1024 free bytes fit");
+    chiron::check(p2 == nullptr, "1000 more bytes do not fit");
+    chiron::check(p3 == p1, "after clear, allocation restarts at the start");
+    return chiron::report("allocates_then_clears");
 }

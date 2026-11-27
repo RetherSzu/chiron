@@ -3,11 +3,13 @@
 #
 # Static analysis, taken from gamegine's .clang-tidy (branch main): the same
 # checks, exclusions and naming convention. Only HeaderFilterRegex differs,
-# pointing at the trainings instead of gamegine/. The notes below explain the
-# exclusions in gamegine's terms; they hold here too.
+# pointing at the trainings and the shared headers in include/chiron instead
+# of gamegine/. The notes below explain the exclusions in gamegine's terms;
+# they hold here too.
 #
 #   xmake tidy           # analyse every training (needs 'xmake build' once)
 #   xmake tidy --fix     # apply clang-tidy's suggested fixes
+#   xmake tidy --path=graphic-programming/03-training   # one training only
 #
 # Checks are chosen to catch defects, not to enforce taste. A check that
 # fires on correct, idiomatic code in this codebase is disabled below with
@@ -106,6 +108,6 @@ CheckOptions:
 
 WarningsAsErrors: '*'
 
-HeaderFilterRegex: '[0-9]+-training/.*'
+HeaderFilterRegex: '([0-9]+-training|include/chiron)/.*'
 
 FormatStyle: file

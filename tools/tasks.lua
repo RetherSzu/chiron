@@ -10,19 +10,28 @@
 --   xmake format         fix source formatting (overrides xmake's plugin)
 --   xmake check-format   check, or fix, source formatting
 --   xmake tidy           static analysis (clang-tidy), '--fix' to apply
+--
+-- All three take '--path=<file or directory>[:...]' to work on those paths
+-- only, which may lie outside the trees checked by default (see
+-- lua/sources.lua). 'tidy' also takes '--database=<directory>' to read
+-- compile_commands.json from there rather than from the project root.
 
 -- ---------------------------------------------------------- check-format ---
 
 task("check-format")
     set_category("plugin")
     set_menu {
-        usage       = "xmake check-format [--fix]",
+        usage       = "xmake check-format [--fix] [--path=PATHS]",
         description = "Check first-party sources against .clang-format "
                       .. "and the BDE rules it cannot express, and report "
                       .. "the naming rule no formatter can apply.",
         options = {
             {nil, "fix", "k", nil, "Rewrite files in place instead of "
                                    .. "reporting them."},
+            {nil, "path", "kv", nil, "Check only these files or "
+                                     .. "directories, separated by '"
+                                     .. path.envsep() .. "', even outside "
+                                     .. "the trees checked by default."},
         }
     }
     on_run(function ()
@@ -48,8 +57,14 @@ task("check-format")
             raise("%s", problem)
         end
 
-        local files = sources.list()
+        local paths = option.get("path")
+        local files = sources.list({paths = paths and path.splitenv(paths)})
         if #files == 0 then
+            -- Paths the caller named hold nothing to check: say so, since
+            -- passing would read as those files being fine.
+            if paths then
+                raise("no C++ sources under: %s", paths)
+            end
             style.say("${warn}no first-party sources yet; nothing to "
                    .. "check")
             return
@@ -123,14 +138,19 @@ task_end()
 task("format")
     set_category("plugin")
     set_menu {
-        usage       = "xmake format",
+        usage       = "xmake format [--path=PATHS]",
         description = "Format first-party sources: clang-format, then the "
                       .. "BDE pass. Same as 'xmake check-format --fix'.",
-        options = {}
+        options = {
+            {nil, "path", "kv", nil, "Format only these files or "
+                                     .. "directories, separated by '"
+                                     .. path.envsep() .. "'."},
+        }
     }
     on_run(function ()
+        import("core.base.option")
         import("core.base.task")
-        task.run("check-format", {fix = true})
+        task.run("check-format", {fix = true, path = option.get("path")})
     end)
 task_end()
 
@@ -140,10 +160,17 @@ task_end()
 task("tidy")
     set_category("plugin")
     set_menu {
-        usage       = "xmake tidy",
+        usage       = "xmake tidy [--fix] [--path=PATHS] [--database=DIR]",
         description = "Static analysis of first-party C++ (clang-tidy).",
         options = {
             {nil, "fix", "k", nil, "Apply clang-tidy's suggested fixes."},
+            {nil, "path", "kv", nil, "Analyse only the translation units "
+                                     .. "under these files or directories, "
+                                     .. "separated by '" .. path.envsep()
+                                     .. "'."},
+            {nil, "database", "kv", nil, "Read compile_commands.json from "
+                                         .. "this directory rather than "
+                                         .. "from the project root."},
         }
     }
     on_run(function ()
@@ -171,15 +198,25 @@ task("tidy")
                   table.concat(candidates, ", "))
         end
 
-        -- clang-tidy needs the real compile flags; xmake keeps
-        -- compile_commands.json up to date at the project root.
-        local database = path.join(os.projectdir(), "compile_commands.json")
+        -- clang-tidy needs the real compile flags. xmake keeps
+        -- compile_commands.json up to date at the project root; '--database'
+        -- names another directory, such as the one chiron-mentor writes for
+        -- its own builds, which leave the root one alone.
+        local directory = option.get("database")
+        directory = directory and path.absolute(directory, os.projectdir())
+                    or os.projectdir()
+        local database = path.join(directory, "compile_commands.json")
         if not os.isfile(database) then
-            raise("compile_commands.json is missing; run 'xmake build' first")
+            raise("%s is missing; run 'xmake build' first", database)
         end
 
-        local units = sources.translation_units()
+        local paths = option.get("path")
+        local units = sources.translation_units(
+                          {paths = paths and path.splitenv(paths)})
         if #units == 0 then
+            if paths then
+                raise("no translation units under: %s", paths)
+            end
             style.say("${warn}no first-party translation units yet; "
                    .. "nothing to analyse")
             return
@@ -190,7 +227,7 @@ task("tidy")
             local relative = path.relative(unit, os.projectdir())
             local argv = {"--config-file="
                           .. path.join(os.projectdir(), ".clang-tidy"),
-                          "-p", os.projectdir(), "--quiet"}
+                          "-p", directory, "--quiet"}
             if option.get("fix") then
                 table.insert(argv, "--fix")
             end

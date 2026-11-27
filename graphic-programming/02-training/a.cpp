@@ -57,10 +57,13 @@
 //  target);
 //  // 'hits' is 2, 3, 4, 5, 6, 7, 8
 // ```
-// `main` runs this example:
+// `main` runs this example and checks its result:
 // ```
 //  xmake run graphic 02 a
 // ```
+
+// chiron
+#include <chiron/check.hpp>
 
 // std
 #include <cstddef>
@@ -189,4 +192,8 @@ int main()
         std::cout << ' ' << index;
     }
     std::cout << '\n';
+
+    const std::vector<std::uint32_t> expected = {2, 3, 4, 5, 6, 7, 8};
+    chiron::check(hits == expected, "boxes 2 to 8 overlap the target");
+    return chiron::report("finds_overlapping_boxes");
 }
