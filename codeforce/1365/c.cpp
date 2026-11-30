@@ -11,19 +11,19 @@ void solve()
 {
     std::uint32_t n;
     std::cin >> n;
-    std::vector<std::size_t>   posa(n + 1);
+    std::vector<std::size_t>   pos_a(n + 1);
     std::vector<std::uint32_t> freq(n);
 
     for (std::size_t i = 0; i < n; ++i) {
         std::uint32_t a;
         std::cin >> a;
-        posa[a] = i;
+        pos_a[a] = i;
     }
 
     for (std::size_t i = 0; i < n; ++i) {
         std::uint32_t b;
         std::cin >> b;
-        std::uint32_t k = (i + n - posa[b]) % n;
+        std::uint32_t k = (i + n - pos_a[b]) % n;
         freq[k]++;
     }
 
