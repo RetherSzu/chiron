@@ -11,7 +11,7 @@ void solve()
 {
     std::uint32_t n;
     std::cin >> n;
-    std::vector<std::uint64_t> freq(100000 + 1);
+    std::vector<std::uint64_t> freq(100'000uz + 1);
 
     for (std::size_t i = 0; i < n; ++i) {
         std::uint32_t a;
