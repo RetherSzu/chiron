@@ -1,4 +1,4 @@
-// b.cpp                                                              -*-C++-*-
+// main.cpp                                                           -*-C++-*-
 
 //@PURPOSE: Provide a linear allocator: allocate by moving an offset forward.
 //
@@ -34,7 +34,7 @@
 // ```
 // `main` runs this example and checks its result:
 // ```
-//  xmake run graphic 01 b
+//  xmake run graphic 02
 // ```
 
 // chiron

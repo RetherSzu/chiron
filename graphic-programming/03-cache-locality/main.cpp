@@ -1,4 +1,4 @@
-// c1.cpp                                                             -*-C++-*-
+// main.cpp                                                           -*-C++-*-
 
 //@PURPOSE: Compare a loop over objects with the same loop over pointers.
 //
@@ -29,7 +29,7 @@
 /// - - - - - - - - - - - - - - - - - - - - - - - - -
 // Build in release mode (the default), then run:
 // ```
-//  xmake run graphic 01 c1
+//  xmake run graphic 03
 // ```
 
 // chiron

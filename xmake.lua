@@ -263,14 +263,15 @@ for _, dir in ipairs(os.dirs(path.join(os.scriptdir(), "*"))) do
                            table.concat(exercises[number], ", "))
                 end
 
-                local args     = option.get("arguments") or {}
-                local number   = args[1]
-                local exercise = args[2]
+                local args      = option.get("arguments") or {}
+                local number    = args[1]
+                local exercise  = args[2]
+                local pass_args = table.slice(args, 3)
                 if not number then
                     for _, n in ipairs(numbers) do
                         show(n)
                     end
-                    cprint("usage: xmake run %s <training> <exercise> "
+                    cprint("usage: xmake run %s <training> [exercise] "
                            .. "[args...]", subject)
                     return
                 end
@@ -279,10 +280,15 @@ for _, dir in ipairs(os.dirs(path.join(os.scriptdir(), "*"))) do
                           number, table.concat(numbers, ", "))
                 end
                 if not exercise then
-                    show(number)
-                    cprint("usage: xmake run %s %s <exercise> [args...]",
-                           subject, number)
-                    return
+                    if #exercises[number] == 1 then
+                        exercise  = exercises[number][1]
+                        pass_args = {}
+                    else
+                        show(number)
+                        cprint("usage: xmake run %s %s <exercise> [args...]",
+                               subject, number)
+                        return
+                    end
                 end
 
                 local binary =
@@ -297,7 +303,7 @@ for _, dir in ipairs(os.dirs(path.join(os.scriptdir(), "*"))) do
                 -- A failed test exits with 1: say that, rather than let
                 -- os.execv report it as a failure to run ("unknown reason").
                 local code, errors = os.execv(binary:targetfile(),
-                                              table.slice(args, 3),
+                                              pass_args,
                                               {try = true})
                 if code == nil then
                     raise("cannot run %s: %s", binary:name(), errors)

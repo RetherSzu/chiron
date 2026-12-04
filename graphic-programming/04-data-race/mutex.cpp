@@ -1,8 +1,8 @@
-// c2_mutex.cpp                                                       -*-C++-*-
+// mutex.cpp                                                          -*-C++-*-
 
-//@PURPOSE: Fix the data race of `c2.cpp` with a mutex.
+//@PURPOSE: Fix the data race of `race.cpp` with a mutex.
 //
-//@DESCRIPTION: This is `c2.cpp` with `increment` holding `mutex` for its
+//@DESCRIPTION: This is `race.cpp` with `increment` holding `mutex` for its
 // whole loop. The two threads never run the loop at the same time: the
 // second one waits until the first is done, so no increment is lost and the
 // result is always `2 * k_INCREMENTS`. The threads also no longer run in
@@ -10,7 +10,7 @@
 // pay for a lock and an unlock at every increment.
 //
 // The mutex alone makes the program correct. `counter` is still `volatile`
-// only so that the loop is the same as in `c2.cpp`.
+// only so that the loop is the same as in `race.cpp`.
 //
 ///Usage
 ///-----
@@ -19,7 +19,7 @@
 ///Example 1: Losing No Increment
 /// - - - - - - - - - - - - - - -
 // ```
-//  xmake run graphic 01 c2_mutex
+//  xmake run graphic 04 mutex
 // ```
 
 // chiron

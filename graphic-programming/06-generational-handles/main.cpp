@@ -1,4 +1,4 @@
-// b.cpp                                                              -*-C++-*-
+// main.cpp                                                           -*-C++-*-
 
 //@PURPOSE: Provide generational handles: indices that know they are stale.
 //
@@ -52,7 +52,7 @@
 // ```
 // `main` runs this example and checks its result:
 // ```
-//  xmake run graphic 02 b
+//  xmake run graphic 06
 // ```
 
 // chiron

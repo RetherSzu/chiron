@@ -1,4 +1,4 @@
-// a.cpp                                                              -*-C++-*-
+// main.cpp                                                           -*-C++-*-
 
 //@PURPOSE: Find the boxes that collide with a target, stored as SoA.
 //
@@ -59,7 +59,7 @@
 // ```
 // `main` runs this example and checks its result:
 // ```
-//  xmake run graphic 02 a
+//  xmake run graphic 05
 // ```
 
 // chiron

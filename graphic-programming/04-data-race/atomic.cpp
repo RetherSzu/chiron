@@ -1,8 +1,8 @@
-// c2_atomic.cpp                                                      -*-C++-*-
+// atomic.cpp                                                         -*-C++-*-
 
-//@PURPOSE: Fix the data race of `c2.cpp` with an atomic counter.
+//@PURPOSE: Fix the data race of `race.cpp` with an atomic counter.
 //
-//@DESCRIPTION: This is `c2.cpp` with `counter` a `std::atomic<int>`. Its
+//@DESCRIPTION: This is `race.cpp` with `counter` a `std::atomic<int>`. Its
 // `++` is one indivisible read-modify-write, a fetch-and-add: the CPU does
 // not let another core touch the counter between the load and the store, so
 // two threads can never both read the same value. No increment is lost and
@@ -17,7 +17,7 @@
 ///Example 1: Losing No Increment
 /// - - - - - - - - - - - - - - -
 // ```
-//  xmake run graphic 01 c2_atomic
+//  xmake run graphic 04 atomic
 // ```
 
 // chiron

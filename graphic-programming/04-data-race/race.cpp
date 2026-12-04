@@ -1,4 +1,4 @@
-// c2.cpp                                                             -*-C++-*-
+// race.cpp                                                           -*-C++-*-
 
 //@PURPOSE: Show a data race: two threads increment one `int`, unprotected.
 //
@@ -7,7 +7,7 @@
 // threads load the same value, both store that value plus one, and one
 // increment is lost: the result is below `2 * k_INCREMENTS`, and changes
 // from run to run. This is a data race, which is undefined behavior.
-// `c2_mutex.cpp` and `c2_atomic.cpp` are this program with the two standard
+// `mutex.cpp` and `atomic.cpp` are this program with the two standard
 // fixes.
 //
 // `counter` is `volatile` so that the compiler loads and stores it at every
@@ -22,11 +22,11 @@
 /// - - - - - - - - - - - - - -
 // Run it a few times, and the result changes:
 // ```
-//  xmake run graphic 01 c2
+//  xmake run graphic 04 race
 // ```
 // ThreadSanitizer reports the race:
 // ```
-//  xmake f -m tsan && xmake run graphic 01 c2
+//  xmake f -m tsan && xmake run graphic 04 race
 // ```
 
 // std

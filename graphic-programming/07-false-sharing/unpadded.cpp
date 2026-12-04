@@ -1,4 +1,4 @@
-// c1.cpp                                                             -*-C++-*-
+// unpadded.cpp                                                       -*-C++-*-
 
 //@PURPOSE: Show false sharing: atomic counters packed on one cache line.
 //
@@ -7,7 +7,7 @@
 // counter, but the counters sit next to each other on the same cache line,
 // so every increment by one core invalidates that line in the other cores'
 // caches, and the line keeps bouncing between them: 4 threads end up slower
-// than 1. `c1_padded.cpp` is the same program with one counter per line.
+// than 1. `padded.cpp` is the same program with one counter per line.
 //
 ///Usage
 ///-----
@@ -17,7 +17,7 @@
 /// - - - - - - - - - - - - - - - - -
 // Build in release mode (the default), then run:
 // ```
-//  xmake run graphic 02 c1
+//  xmake run graphic 07 unpadded
 // ```
 
 // chiron

@@ -1,12 +1,12 @@
-// c1_padded.cpp                                                      -*-C++-*-
+// padded.cpp                                                         -*-C++-*-
 
 //@PURPOSE: Fix false sharing: one atomic counter per cache line.
 //
 //@CLASSES:
 //  PaddedCounter: an atomic counter alone on its cache line
 //
-//@DESCRIPTION: This is `c1.cpp` with each counter padded to a whole cache
-// line. Each core now keeps its line to itself, so the threads run in
+//@DESCRIPTION: This is `unpadded.cpp` with each counter padded to a whole
+// cache line. Each core now keeps its line to itself, so the threads run in
 // parallel: 4 threads take about a quarter of the time of 1.
 //
 ///Usage
@@ -17,7 +17,7 @@
 /// - - - - - - - - - - - - - -
 // Build in release mode (the default), then run:
 // ```
-//  xmake run graphic 02 c1_padded
+//  xmake run graphic 07 padded
 // ```
 
 // chiron

@@ -1,4 +1,4 @@
-// a.cpp                                                              -*-C++-*-
+// main.cpp                                                           -*-C++-*-
 
 //@PURPOSE: Remove the inactive entities of a vector, in place and in order.
 //
@@ -37,7 +37,7 @@
 // ```
 // `main` runs this example and checks its result:
 // ```
-//  xmake run graphic 01 a
+//  xmake run graphic 01
 // ```
 
 // chiron
