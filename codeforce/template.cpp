@@ -1,6 +1,7 @@
 // https://codeforces.com/problemset/problem/x/y
 #include <ios>
 #include <iostream>
+#include <cstdint>
 
 namespace {
 
