@@ -1,126 +1,102 @@
 // main.cpp                                                           -*-C++-*-
 
-#include <atomic>
-#include <cassert>
+//@PURPOSE: Test `chiron::SPSCRingBuffer` boundary wrap-around and concurrency.
+//
+//@DESCRIPTION: Exercises `chiron::SPSCRingBuffer` from
+// `<chiron/spsc_ring_buffer.hpp>` using `chiron::check` (active in both Debug
+// and Release builds) and a 1M-item producer/consumer stress test.
+// ```
+//  xmake run graphic 09
+// ```
+
+// chiron
+#include <chiron/check.hpp>
+#include <chiron/spsc_ring_buffer.hpp>
+
+// std
+#include <array>
 #include <cstddef>
-#include <iostream>
 #include <thread>
-#include <type_traits>
 
 namespace {
 
-constexpr std::size_t k_CACHE_LINE = 128;
+using chiron::check;
+using chiron::SPSCRingBuffer;
 
-template <typename t_T, std::size_t t_Capacity> class SPSCRingBuffer {
-    static_assert((t_Capacity & (t_Capacity - 1)) == 0 && t_Capacity >= 2,
-                  "Capacity must be a power of 2 and at least 2");
-    static_assert(std::is_trivially_copyable_v<t_T>,
-                  "T must be trivially copyable for this exercise");
-
-  private:
-    // DATA
-
-    alignas(k_CACHE_LINE) std::atomic<std::size_t> d_pushCursor{0};
-    alignas(k_CACHE_LINE) std::atomic<std::size_t> d_popCursor{0};
-
-    alignas(k_CACHE_LINE) t_T d_ring[t_Capacity];
-
-  public:
-    // MANIPULATORS
-
-    bool try_push(const t_T& item);
-
-    bool try_pop(t_T& outItem);
-};
-
-
-// --------------------
-// class SPSCRingBuffer
-// --------------------
-
-template <typename t_T, std::size_t t_Capacity>
-bool SPSCRingBuffer<t_T, t_Capacity>::try_push(const t_T& item)
+bool test_single_threaded_wrap_around()
 {
-    auto pushCursor = d_pushCursor.load(std::memory_order_relaxed);
-    auto popCursor  = d_popCursor.load(std::memory_order_acquire);
-    if ((pushCursor - popCursor) == t_Capacity) {
-        return false;
+    SPSCRingBuffer<int, 4> ring;
+    int                    out = -1;
+
+    if (!check(!ring.try_pop(out), "pop on empty ring returns false")) {
+        return false;                                                 // RETURN
     }
-    d_ring[pushCursor & (t_Capacity - 1)] = item;
-    d_pushCursor.store(pushCursor + 1, std::memory_order_release);
-    return true;
+
+    if (!check(ring.try_push(10) && ring.try_push(20) && ring.try_push(30) &&
+                   ring.try_push(40),
+               "push 4 items into capacity-4 ring")) {
+        return false;                                                 // RETURN
+    }
+    if (!check(!ring.try_push(50), "push on full ring returns false")) {
+        return false;                                                 // RETURN
+    }
+
+    if (!check(ring.try_pop(out) && out == 10, "first pop returns 10") ||
+        !check(ring.try_pop(out) && out == 20, "second pop returns 20")) {
+        return false;                                                 // RETURN
+    }
+
+    if (!check(ring.try_push(50) && ring.try_push(60),
+               "wrap-around pushes succeed") ||
+        !check(!ring.try_push(70), "ring is full again after wrap-around")) {
+        return false;                                                 // RETURN
+    }
+
+    return check(ring.try_pop(out) && out == 30, "pop 30") &&
+           check(ring.try_pop(out) && out == 40, "pop 40") &&
+           check(ring.try_pop(out) && out == 50, "pop 50") &&
+           check(ring.try_pop(out) && out == 60, "pop 60") &&
+           check(!ring.try_pop(out), "ring is empty after draining");
 }
 
-template <typename t_T, std::size_t t_Capacity>
-bool SPSCRingBuffer<t_T, t_Capacity>::try_pop(t_T& outItem)
+bool test_spsc_multithreaded_stress()
 {
-    auto pushCursor = d_pushCursor.load(std::memory_order_acquire);
-    auto popCursor  = d_popCursor.load(std::memory_order_relaxed);
-    if (pushCursor == popCursor) {
-        return false;
-    }
-    outItem = d_ring[popCursor & (t_Capacity - 1)];
-    d_popCursor.store(popCursor + 1, std::memory_order_release);
-    return true;
+    constexpr std::size_t             num_items = 1'000'000;
+    SPSCRingBuffer<std::size_t, 1024> ring;
+    bool                              ok = true;
+
+    std::thread producer([&]() {
+        for (std::size_t i = 0; i < num_items; ++i) {
+            while (!ring.try_push(i)) {
+            }
+        }
+    });
+
+    std::thread consumer([&]() {
+        std::size_t value = 0;
+        for (std::size_t expected = 0; expected < num_items; ++expected) {
+            while (!ring.try_pop(value)) {
+            }
+            if (value != expected) {
+                check(false, "out-of-order or corrupted value from SPSC ring");
+                ok = false;
+                return;                                               // RETURN
+            }
+        }
+    });
+
+    producer.join();
+    consumer.join();
+    return ok;
 }
 
-}  // close unnamed space
+}  // close unnamed namespace
 
 int main()
 {
-    // 1. Single-threaded boundary & wrap-around tests
-    {
-        SPSCRingBuffer<int, 4> ring;
-        int                    out = -1;
-
-        assert(!ring.try_pop(out));
-
-        assert(ring.try_push(10));
-        assert(ring.try_push(20));
-        assert(ring.try_push(30));
-        assert(ring.try_push(40));
-        assert(!ring.try_push(50));  // Full
-
-        assert(ring.try_pop(out) && out == 10);
-        assert(ring.try_pop(out) && out == 20);
-
-        assert(ring.try_push(50));  // Wrap around
-        assert(ring.try_push(60));
-        assert(!ring.try_push(70));  // Full again
-
-        assert(ring.try_pop(out) && out == 30);
-        assert(ring.try_pop(out) && out == 40);
-        assert(ring.try_pop(out) && out == 50);
-        assert(ring.try_pop(out) && out == 60);
-        assert(!ring.try_pop(out));  // Empty
-    }
-
-    // 2. Multi-threaded SPSC stress test
-    {
-        constexpr std::size_t             k_NUM_ITEMS = 1'000'000;
-        SPSCRingBuffer<std::size_t, 1024> ring;
-
-        std::thread producer([&]() {
-            for (std::size_t i = 0; i < k_NUM_ITEMS; ++i) {
-                while (!ring.try_push(i)) {
-                }
-            }
-        });
-
-        std::thread consumer([&]() {
-            std::size_t value = 0;
-            for (std::size_t expected = 0; expected < k_NUM_ITEMS;
-                 ++expected) {
-                while (!ring.try_pop(value)) {
-                }
-                assert(value == expected);
-            }
-        });
-
-        producer.join();
-        consumer.join();
-    }
-
-    std::cout << "All SPSCRingBuffer tests passed!\n";
-    return 0;
+    const std::array<chiron::TestCase, 2> tests = {{
+        {"single_threaded_wrap_around", &test_single_threaded_wrap_around},
+        {"spsc_multithreaded_stress", &test_spsc_multithreaded_stress},
+    }};
+    return chiron::run_tests(tests);
 }

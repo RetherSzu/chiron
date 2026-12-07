@@ -19,14 +19,15 @@ local TRANSLATION_UNITS = {"**.cpp", "**.mm"}
 -- check of the whole repository: chiron-mentor checks one kata with '--path'.
 local UNCHECKED = {codeforce = true, leetcode = true, katas = true}
 
--- The shared headers, checked with the trainings.
+-- The shared headers and runtime sources, checked with the trainings.
 local INCLUDE = "include"
+local SRC     = "src"
 
 -- Return the paths, relative to the project root, of the trees that are
 -- checked by default, sorted: every training of a subject that is not in
 -- UNCHECKED, that is every directory whose name starts with its number
 -- inside such a top-level subject directory
--- ("graphic-programming/01-training"), and include/.
+-- ("graphic-programming/01-training"), include/, and src/.
 function roots()
     local result = {}
     for _, subject in ipairs(os.dirs(path.join(os.projectdir(), "*"))) do
@@ -42,6 +43,9 @@ function roots()
     end
     if os.isdir(path.join(os.projectdir(), INCLUDE)) then
         table.insert(result, INCLUDE)
+    end
+    if os.isdir(path.join(os.projectdir(), SRC)) then
+        table.insert(result, SRC)
     end
     table.sort(result)
     return result

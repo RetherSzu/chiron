@@ -134,10 +134,25 @@ int report(const char* name, bool passed = true);
 /// many passed and failed. Return 0 if every test passed, and 1 otherwise.
 int run_tests(std::span<const TestCase> tests);
 
-/// Call the specified `body` the specified `iterations` times, timing each
-/// call, print the `CHIRON-BENCH` line of the specified `name`, and return
-/// the distribution of the times. The behavior is undefined unless
+/// Prevent the compiler from optimizing away the specified `value`.
+template <class t_T> void do_not_optimize(const t_T& value) noexcept;
+
+/// Prevent the compiler from reordering or eliminating memory operations
+/// across this call.
+void clobber_memory() noexcept;
+
+/// Call the specified `body` for `warmup` unmeasured iterations, then time
+/// `iterations` calls, print the `CHIRON-BENCH` line of the specified `name`,
+/// and return the distribution of the times. The behavior is undefined unless
 /// `0 < iterations` and `name` holds no whitespace.
+template <class t_BODY>
+BenchResult bench(const char*   name,
+                  std::size_t   iterations,
+                  const t_BODY& body,
+                  std::size_t   warmup);
+
+/// Same as the 4-argument `bench`, choosing an automatic warmup count
+/// (`min(5, max(1, iterations / 10))`).
 template <class t_BODY>
 BenchResult
 bench(const char* name, std::size_t iterations, const t_BODY& body);
@@ -234,18 +249,56 @@ inline int run_tests(std::span<const TestCase> tests)
     return failed == 0 ? 0 : 1;
 }
 
+template <class t_T> inline void do_not_optimize(const t_T& value) noexcept
+{
+#if defined(__clang__) || defined(__GNUC__)
+    // NOLINTNEXTLINE(hicpp-no-assembler)
+    asm volatile("" : : "r,m"(value) : "memory");
+#else
+    volatile const t_T* sink = &value;
+    (void)sink;
+#endif
+}
+
+inline void clobber_memory() noexcept
+{
+#if defined(__clang__) || defined(__GNUC__)
+    // NOLINTNEXTLINE(hicpp-no-assembler)
+    asm volatile("" : : : "memory");
+#endif
+}
+
 template <class t_BODY>
-BenchResult bench(const char* name, std::size_t iterations, const t_BODY& body)
+BenchResult bench(const char*   name,
+                  std::size_t   iterations,
+                  const t_BODY& body,
+                  std::size_t   warmup)
 {
     assert(0 < iterations);
+
+#ifndef NDEBUG
+    static bool s_warned_debug = false;
+    if (!s_warned_debug) {
+        s_warned_debug = true;
+        std::cerr << "[chiron::bench] WARNING: running without NDEBUG "
+                     "(debug build?)\n";
+    }
+#endif
+
+    for (std::size_t i = 0; i < warmup; ++i) {
+        body();
+        clobber_memory();
+    }
 
     std::vector<std::int64_t> samples(iterations);
     for (std::int64_t& sample : samples) {
         using std::chrono::nanoseconds;
         using std::chrono::steady_clock;
 
+        clobber_memory();
         const steady_clock::time_point start = steady_clock::now();
         body();
+        clobber_memory();
         const steady_clock::time_point end = steady_clock::now();
         sample = std::chrono::duration_cast<nanoseconds>(end - start).count();
     }
@@ -268,6 +321,14 @@ BenchResult bench(const char* name, std::size_t iterations, const t_BODY& body)
               << " mean_ns=" << static_cast<std::int64_t>(result.d_mean_ns)
               << " iters=" << result.d_iterations << '\n';
     return result;
+}
+
+template <class t_BODY>
+BenchResult bench(const char* name, std::size_t iterations, const t_BODY& body)
+{
+    const std::size_t auto_warmup = std::min<std::size_t>(
+        5, std::max<std::size_t>(1, iterations / 10));
+    return bench(name, iterations, body, auto_warmup);
 }
 
 }  // close package namespace

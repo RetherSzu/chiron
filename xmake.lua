@@ -31,7 +31,7 @@ set_languages("cxx23")
 -- Not when chiron-mentor builds, which sets CHIRON_MENTOR_RUN: it builds in
 -- other modes (asan, tsan, release), and their flags would replace the ones
 -- clangd and 'xmake tidy' read. It writes its own database elsewhere.
-if not os.getenv("CHIRON_MENTOR_RUN") then
+if not os.getenv("CHIRON_MENTOR_RUN") and not os.getenv("CHIRON_VERIFY_RUN") then
     add_rules("plugin.compile_commands.autoupdate",
               {outputdir = ".", lsp = "clangd"})
 end
@@ -88,20 +88,29 @@ option_end()
 
 if is_mode("asan") or has_config("asan") then
     set_policy("build.sanitizer.address", true)
+    if is_mode("asan") then
+        set_policy("build.sanitizer.undefined", true)
+    end
     set_symbols("debug")
-    set_optimize("none")
+    set_optimize("fast")
+    add_cxxflags("-fno-omit-frame-pointer",
+                 {tools = {"clang", "gcc", "gxx", "apple_clang"}})
 end
 
 if is_mode("ubsan") or has_config("ubsan") then
     set_policy("build.sanitizer.undefined", true)
     set_symbols("debug")
-    set_optimize("none")
+    set_optimize("fast")
+    add_cxxflags("-fno-omit-frame-pointer",
+                 {tools = {"clang", "gcc", "gxx", "apple_clang"}})
 end
 
 if is_mode("tsan") or has_config("tsan") then
     set_policy("build.sanitizer.thread", true)
     set_symbols("debug")
-    set_optimize("none")
+    set_optimize("fast")
+    add_cxxflags("-fno-omit-frame-pointer",
+                 {tools = {"clang", "gcc", "gxx", "apple_clang"}})
 end
 
 
@@ -184,6 +193,14 @@ rule_end()
 -- numbered trainings: each is the binary "leetcode-<number>", and the phony
 -- runner "leetcode" runs one by its number.
 
+-- Optional runtime helpers (linked only when referenced, e.g. AllocScope).
+target("chiron-runtime")
+    set_kind("static")
+    set_default(false)
+    add_files("src/*.cpp")
+    add_rules("training.warnings", "training.werror", "training.no_exceptions")
+target_end()
+
 local LENIENT = {codeforce = true, leetcode = true}
 
 -- Return the training directories directly inside 'dir': those whose name
@@ -221,6 +238,7 @@ for _, dir in ipairs(os.dirs(path.join(os.scriptdir(), "*"))) do
                     add_rules("training.warnings")
                     if not LENIENT[subject] then
                         add_rules("training.werror", "training.no_exceptions")
+                        add_deps("chiron-runtime")
                     end
                 target_end()
             end

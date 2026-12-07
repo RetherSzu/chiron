@@ -43,148 +43,22 @@
 
 // chiron
 #include <chiron/check.hpp>
+#include <chiron/no_alloc_guard.hpp>
+#include <chiron/pool_allocator.hpp>
 
 // std
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
-#include <new>
 #include <set>
 #include <utility>
 #include <vector>
 
 namespace {
-                         // ===================
-                         // class PoolAllocator
-                         // ===================
 
-/// This mechanism class allocates a fixed number of equally sized, aligned
-/// blocks from a single contiguous buffer and hands them out or reclaims them
-/// one at a time in O(1) time via an intrusive free list.
-class PoolAllocator {
-  private:
-    // PRIVATE TYPES
-
-    struct FreeNode {
-        FreeNode* d_next_p;  // next free block in the list, or null
-    };
-
-    // DATA
-
-    std::byte*  d_memory_p       = nullptr;  // contiguous pool buffer, owned
-    FreeNode*   d_freeListHead_p = nullptr;  // head of intrusive free list
-    std::size_t d_blockSize      = 0;        // stride per block, in bytes
-    std::size_t d_blockCount     = 0;        // total number of blocks in pool
-
-    // NOT IMPLEMENTED
-
-    PoolAllocator(const PoolAllocator&)            = delete;
-    PoolAllocator& operator=(const PoolAllocator&) = delete;
-
-  public:
-    // CREATORS
-
-    /// Create a `PoolAllocator` object managing the specified `count` blocks
-    /// of at least the specified `size` bytes, each aligned to the specified
-    /// `alignment`. If `size` or `count` is 0, or if memory allocation fails,
-    /// the pool is empty and every `allocate` call returns null. The behavior
-    /// is undefined unless `alignment` is a power of 2.
-    PoolAllocator(std::size_t size,
-                  std::size_t count,
-                  std::size_t alignment = alignof(std::max_align_t));
-
-    /// Destroy this object and release its backing buffer. Any pointers
-    /// previously returned by `allocate` are invalidated.
-    ~PoolAllocator();
-
-    // MANIPULATORS
-
-    /// Return the address of an aligned free block in O(1) time, or null if
-    /// the pool is exhausted. The returned memory remains valid until passed
-    /// to `deallocate` or until this object is destroyed.
-    void* allocate();
-
-    /// Return the block at the specified `ptr` to the head of the free list
-    /// in O(1) time. If `ptr` is null, this method has no effect. The
-    /// behavior is undefined unless `ptr` is null or was returned by a prior
-    /// call to `allocate` on this object and has not already been
-    /// deallocated.
-    void deallocate(void* ptr);
-};
-
-                         // -------------------
-                         // class PoolAllocator
-                         // -------------------
-
-// CREATORS
-
-PoolAllocator::PoolAllocator(std::size_t size,
-                             std::size_t count,
-                             std::size_t alignment)
-: d_memory_p()
-, d_blockSize()
-, d_blockCount{count}
-{
-    if (size == 0 || count == 0) {
-        return;
-    }
-
-    std::size_t const effectiveAlignment = std::max(alignment,
-                                                    alignof(FreeNode));
-    d_blockSize                          = std::max(size, sizeof(FreeNode));
-
-    d_blockSize = (d_blockSize + effectiveAlignment - 1) &
-                  ~(effectiveAlignment - 1);
-
-    d_memory_p = static_cast<std::byte*>(
-        std::aligned_alloc(effectiveAlignment, d_blockSize * count));
-
-    if (d_memory_p == nullptr) {
-        return;
-    }
-
-    FreeNode* head   = new (d_memory_p) FreeNode{};
-    d_freeListHead_p = head;
-
-    FreeNode* prev = head;
-    for (std::size_t i = 1; i < d_blockCount; ++i) {
-        FreeNode* node = new (d_memory_p + (d_blockSize * i)) FreeNode{};
-        prev->d_next_p = node;
-        prev           = node;
-    }
-}
-
-PoolAllocator::~PoolAllocator()
-{
-    std::free(d_memory_p);
-}
-
-// MANIPULATORS
-
-void* PoolAllocator::allocate()
-{
-    if (d_blockSize == 0 || d_blockCount == 0 || d_freeListHead_p == nullptr) {
-        return nullptr;                                               // RETURN
-    }
-
-    FreeNode const* node = d_freeListHead_p;
-    d_freeListHead_p     = node->d_next_p;
-
-    return static_cast<void*>(node);
-}
-
-void PoolAllocator::deallocate(void* ptr)
-{
-    if (ptr == nullptr) {
-        return;                                                       // RETURN
-    }
-
-    FreeNode* node   = new (ptr) FreeNode{.d_next_p = d_freeListHead_p};
-    d_freeListHead_p = node;
-}
+using chiron::PoolAllocator;
 
 // ============================================================================
 //                                 TEST SUITE
@@ -218,13 +92,16 @@ bool test_basic_allocation_and_exhaustion()
     constexpr std::size_t count = 4;
     PoolAllocator         allocator(64, count, 16);
 
-    std::set<void*> seen;
+    std::set<const void*> seen;
+    std::vector<void*>    blocks;
+    blocks.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
-        void const* ptr = allocator.allocate();
-        if (!check(ptr != nullptr, "expected non-null block")) {
+        blocks.push_back(allocator.allocate());
+        if (!check(blocks.back() != nullptr, "expected non-null block")) {
             return false;                                             // RETURN
         }
-        if (!check(seen.insert(ptr).second, "blocks must be distinct")) {
+        if (!check(seen.insert(blocks.back()).second,
+                   "blocks must be distinct")) {
             return false;                                             // RETURN
         }
     }
@@ -234,7 +111,7 @@ bool test_basic_allocation_and_exhaustion()
         return false;                                                 // RETURN
     }
 
-    for (void* ptr : seen) {
+    for (void* ptr : blocks) {
         allocator.deallocate(ptr);
     }
     return true;
@@ -568,11 +445,27 @@ bool test_churn()
                  "pool must exhaust after full recovery");
 }
 
+bool test_hot_path_zero_alloc()
+{
+    PoolAllocator allocator(64, 16, 16);
+
+    const chiron::AllocScope scope;
+    void*                    p1 = allocator.allocate();
+    void*                    p2 = allocator.allocate();
+    allocator.deallocate(p1);
+    void* p3 = allocator.allocate();
+    allocator.deallocate(p2);
+    allocator.deallocate(p3);
+
+    return check(scope.allocations() == 0,
+                 "pool allocate/deallocate must not allocate on heap");
+}
+
 }  // close unnamed namespace
 
 int main()
 {
-    const std::array<chiron::TestCase, 7> tests = {{
+    const std::array<chiron::TestCase, 8> tests = {{
         {"basic_allocation_and_exhaustion",
          &test_basic_allocation_and_exhaustion},
         {"deallocate_and_lifo_reuse", &test_deallocate_and_lifo_reuse},
@@ -581,6 +474,7 @@ int main()
         {"memory_integrity", &test_memory_integrity},
         {"edge_cases", &test_edge_cases},
         {"churn", &test_churn},
+        {"hot_path_zero_alloc", &test_hot_path_zero_alloc},
     }};
 
     return chiron::run_tests(tests);

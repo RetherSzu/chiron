@@ -10,6 +10,7 @@
 --   xmake format         fix source formatting (overrides xmake's plugin)
 --   xmake check-format   check, or fix, source formatting
 --   xmake tidy           static analysis (clang-tidy), '--fix' to apply
+--   xmake verify         format + release + asan/ubsan + tsan + tidy on a training
 --
 -- All three take '--path=<file or directory>[:...]' to work on those paths
 -- only, which may lie outside the trees checked by default (see
@@ -272,5 +273,156 @@ task("tidy")
             raise("%d translation unit(s) have findings", failed)
         end
         style.say("${ok}%d translation unit(s) clean", #units)
+    end)
+task_end()
+
+
+-- ---------------------------------------------------------------- verify ---
+
+task("verify")
+    set_category("plugin")
+    set_menu {
+        usage       = "xmake verify <subject> <nn> [exercise] [--no-tsan] [--no-tidy]",
+        description = "Verify a training across check-format, release, "
+                      .. "asan+ubsan, tsan, and clang-tidy without altering "
+                      .. "the active xmake configuration.",
+        options = {
+            {nil, "no-tsan", "k", nil, "Skip the ThreadSanitizer run."},
+            {nil, "no-tidy", "k", nil, "Skip the clang-tidy check."},
+            {nil, "args",    "vs", nil, "Subject, training number, and "
+                                        .. "optional exercise name."},
+        }
+    }
+    on_run(function ()
+        import("style", {rootdir = path.join(os.scriptdir(), "lua")})
+        import("core.base.option")
+        import("core.base.task")
+        import("core.project.project")
+
+        local args     = option.get("args") or {}
+        local subject  = args[1]
+        local number   = args[2]
+        local exercise = args[3]
+        if not subject or not number then
+            raise("usage: xmake verify <subject> <nn> [exercise] "
+                  .. "[--no-tsan] [--no-tidy]")
+        end
+
+        -- Find the matching training directory on disk.
+        local training_dir
+        for _, dir in ipairs(os.dirs(path.join(os.projectdir(), "*"))) do
+            local folder = path.filename(dir)
+            if not folder:startswith(".") and folder:match("^[^-]+") == subject then
+                for _, tdir in ipairs(os.dirs(path.join(dir, "*"))) do
+                    if path.filename(tdir):match("^(%d+)") == number then
+                        training_dir = path.relative(tdir, os.projectdir())
+                        break
+                    end
+                end
+            end
+        end
+        if not training_dir then
+            raise("no training directory found for '%s %s'", subject, number)
+        end
+
+        -- Resolve the target binary name(s) under this training.
+        local prefix  = subject .. "-" .. number .. "-"
+        local targets = {}
+        if exercise then
+            local name = prefix .. exercise
+            if not project.target(name) then
+                raise("target '%s' not found", name)
+            end
+            table.insert(targets, name)
+        else
+            for name, _ in pairs(project.targets()) do
+                if name:startswith(prefix) then
+                    table.insert(targets, name)
+                end
+            end
+            table.sort(targets)
+            if #targets == 0 then
+                raise("no targets found for '%s %s'", subject, number)
+            end
+        end
+
+        local failures = {}
+
+        local function run_step(label, fn)
+            local ok, err = try {
+                function ()
+                    fn()
+                    return true
+                end,
+                catch {
+                    function (e)
+                        return false, tostring(e)
+                    end
+                }
+            }
+            if ok then
+                style.say("${ok}PASS${reset} %s", label)
+            else
+                style.say("${bad}FAIL${reset} %s", label)
+                if err and #err > 0 then
+                    style.say("${dim}     %s${reset}", err)
+                end
+                table.insert(failures, label)
+            end
+        end
+
+        local function run_mode(mode)
+            local builddir = path.join("build", ".verify", mode)
+            local cfgdir   = path.join(builddir, ".xmake")
+            local envs     = {
+                XMAKE_CONFIGDIR   = path.absolute(cfgdir, os.projectdir()),
+                CHIRON_VERIFY_RUN = "1",
+            }
+            local xmake_bin = os.programfile()
+            os.execv(xmake_bin, {"f", "-m", mode, "-o", builddir, "-y", "-q"},
+                     {envs = envs})
+            for _, tname in ipairs(targets) do
+                os.execv(xmake_bin, {"build", "-q", tname}, {envs = envs})
+                os.execv(xmake_bin, {"run", tname}, {envs = envs})
+            end
+        end
+
+        run_step("check-format (" .. training_dir .. ")", function ()
+            task.run("check-format", {path = training_dir})
+        end)
+
+        run_step("release (" .. table.concat(targets, ", ") .. ")", function ()
+            run_mode("release")
+        end)
+
+        run_step("asan+ubsan (" .. table.concat(targets, ", ") .. ")", function ()
+            run_mode("asan")
+        end)
+
+        if not option.get("no-tsan") then
+            run_step("tsan (" .. table.concat(targets, ", ") .. ")", function ()
+                run_mode("tsan")
+            end)
+        end
+
+        if not option.get("no-tidy") then
+            run_step("clang-tidy (" .. training_dir .. ")", function ()
+                local builddir = path.join("build", ".verify", "release")
+                local cfgdir   = path.join(builddir, ".xmake")
+                local envs     = {
+                    XMAKE_CONFIGDIR   = path.absolute(cfgdir, os.projectdir()),
+                    CHIRON_VERIFY_RUN = "1",
+                }
+                os.execv(os.programfile(),
+                         {"project", "-k", "compile_commands", builddir},
+                         {envs = envs})
+                task.run("tidy", {path = training_dir, database = builddir})
+            end)
+        end
+
+        if #failures > 0 then
+            raise("verify failed: %s", table.concat(failures, ", "))
+        end
+        style.say("${ok}verify clean${reset} (%s)", training_dir)
     end)
 task_end()
