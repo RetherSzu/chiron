@@ -252,7 +252,7 @@ inline int run_tests(std::span<const TestCase> tests)
 template <class t_T> inline void do_not_optimize(const t_T& value) noexcept
 {
 #if defined(__clang__) || defined(__GNUC__)
-    // NOLINTNEXTLINE(hicpp-no-assembler)
+    // NOLINTNEXTLINE(hicpp-no-assembler,portability-no-assembler)
     asm volatile("" : : "r,m"(value) : "memory");
 #else
     volatile const t_T* sink = &value;
@@ -263,7 +263,7 @@ template <class t_T> inline void do_not_optimize(const t_T& value) noexcept
 inline void clobber_memory() noexcept
 {
 #if defined(__clang__) || defined(__GNUC__)
-    // NOLINTNEXTLINE(hicpp-no-assembler)
+    // NOLINTNEXTLINE(hicpp-no-assembler,portability-no-assembler)
     asm volatile("" : : : "memory");
 #endif
 }
@@ -309,11 +309,13 @@ BenchResult bench(const char*   name,
         total += static_cast<double>(sample);
     }
 
-    const BenchResult result = {check_detail::percentile(samples, 500),
-                                check_detail::percentile(samples, 990),
-                                check_detail::percentile(samples, 999),
-                                total / static_cast<double>(samples.size()),
-                                samples.size()};
+    const BenchResult result = {
+        check_detail::percentile(samples, 500),
+        check_detail::percentile(samples, 990),
+        check_detail::percentile(samples, 999),
+        total / static_cast<double>(samples.size()),
+        samples.size(),
+    };
 
     std::cout << "CHIRON-BENCH " << name << " p50_ns=" << result.d_p50_ns
               << " p99_ns=" << result.d_p99_ns

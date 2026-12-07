@@ -287,7 +287,7 @@ bool test_price_time_fifo_and_partial_fill()
     if (!chiron::check(filled == 8, "filled 8 units across FIFO queue")) {
         return false;
     }
-    if (!chiron::check(book.cancel_order(1) == false,
+    if (!chiron::check(!book.cancel_order(1),
                        "fully filled order 1 was reclaimed")) {
         return false;
     }
@@ -302,12 +302,16 @@ bool test_price_time_fifo_and_partial_fill()
 
 int main()
 {
-    const std::array<chiron::TestCase, 3> tests = {{
-        {"add_and_bbo", &test_add_and_bbo},
-        {"cancel_o1", &test_cancel_o1},
-        {"price_time_fifo_and_partial_fill",
-         &test_price_time_fifo_and_partial_fill},
-    }};
+    const std::array<chiron::TestCase, 3> tests = {
+        {
+            {"add_and_bbo", &test_add_and_bbo},
+            {"cancel_o1", &test_cancel_o1},
+            {
+                "price_time_fifo_and_partial_fill",
+                &test_price_time_fifo_and_partial_fill,
+            },
+        },
+    };
 
     const int rc = chiron::run_tests(tests);
 
