@@ -3,11 +3,7 @@
 #include <iostream>
 #include <cstdint>
 
-namespace {
-
 void solve() {}
-
-}
 
 int main()
 {
