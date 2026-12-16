@@ -1,0 +1,15 @@
+CompileFlags:
+  CompilationDatabase: .
+
+Diagnostics:
+  ClangTidy:
+    FastCheckFilter: None
+
+---
+# Keep competitive-programming folders lenient (matching xmake.lua LENIENT).
+If:
+  PathMatch: ^(codeforce|leetcode)/.*
+
+Diagnostics:
+  ClangTidy:
+    Remove: ['*']
